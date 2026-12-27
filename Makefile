@@ -63,3 +63,15 @@ stages-check: | $(BUILD)
 	python3 tests/metadata_stages.py
 
 verify: check flow-check posix-check baseline recovery-check stages-check $(BUILD)/restart
+
+.PHONY: example-check
+$(BUILD)/ranges: $(BUILD)/docs/算例/范围核对.o $(OBJECTS)
+	$(CXX) $(CXXFLAGS) $^ $(LDLIBS) -o $@
+
+$(BUILD)/layouts: $(BUILD)/docs/算例/布局推演.o $(BUILD)/master/aggregation/layout.o
+	$(CXX) $(CXXFLAGS) $^ -o $@
+
+-include $(BUILD)/docs/算例/范围核对.d $(BUILD)/docs/算例/布局推演.d
+example-check: $(BUILD)/ranges $(BUILD)/layouts
+	$(BUILD)/ranges
+	$(BUILD)/layouts

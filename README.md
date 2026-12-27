@@ -25,6 +25,8 @@ make -s verify
 
 标准检查依赖 C/C++、OpenSSL 和 Python 标准库。另行生成 Excel 时需要 XlsxWriter，生成演示说明 PDF 时需要 WeasyPrint 和中文字体。Ubuntu 可选软件包为 `python3-xlsxwriter`、`weasyprint`、`fonts-noto-cjk`。先执行 `make flow`，再运行 `python3 examples/flow/catalog.py` 或 `python3 examples/flow/guide.py`。
 
+[补充算例](docs/算例/README.md) 可用 `make -s example-check` 核对范围和布局。采集队列脚本需要单独提供配套采集示例，只在持有该示例源码时运行。
+
 ## 先观察一批写入
 
 ```sh

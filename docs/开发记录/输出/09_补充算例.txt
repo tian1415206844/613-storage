@@ -1,0 +1,43 @@
+offset 3 count 7 => DEFGHIJ (7)
+  3 -> A local 3 length 1
+  4 -> B local 0 length 4
+  8 -> C local 0 length 2
+offset 17 count 1 => R (1)
+  17 -> A local 5 length 1
+offset 4 count 4 => EFGH (4)
+  4 -> B local 0 length 4
+offset 18 count 7 => ST (2)
+  18 -> A local 6 length 2
+offset 20 count 1 =>  (0)
+offset 7 count 0 =>  (0)
+offset 3 count 1 => D (1)
+  3 -> A local 3 length 1
+offset 0 count 20 => ABCDEFGHIJKLMNOPQRST (20)
+  0 -> A local 0 length 4
+  4 -> B local 0 length 4
+  8 -> C local 0 length 4
+  12 -> D local 0 length 4
+  16 -> A local 4 length 4
+offset 14 count 5 => OPQRS (5)
+  14 -> D local 2 length 2
+  16 -> A local 4 length 3
+replay=1 receipt=20 current=26
+range 0 count 4 data ABCD errno 0
+range 4 count 4 data  errno 19
+range 8 count 4 data IJKL errno 0
+range 12 count 4 data MNOP errno 0
+range 16 count 4 data QRST errno 0
+range 20 count 4 data  errno 19
+range 24 count 2 data yz errno 0
+readable=18 missing=8
+prefix=10 amounts 4 4 2 0
+prefix=18 amounts 6 4 4 4
+prefix=20 amounts 8 4 4 4
+prefix=26 amounts 8 8 6 4
+prefix cases=2064
+contiguous 4 -> 20
+two-segment ranges=210 [3,10)=DEFGHIJ [17,18)=R
+ready=1 calls=1 result=6 rd=0->1 publish=1
+ready=1 calls=1 result=4 rd=0->1 publish=1
+ready=1 calls=1 result=-1 rd=0->1 publish=1
+ready=0 calls=0 result=0 rd=0->0 publish=0
