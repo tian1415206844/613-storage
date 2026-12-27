@@ -1,0 +1,4 @@
+B.sync=EIO  confirmed=20  ABCDQRST|EFGHuvwx|IJKLyz|MNOP
+retry=OK    confirmed=26  ABCDQRST|EFGHuvwx|IJKLyz|MNOP
+new Files   entries=0     ABCDQRST|EFGHuvwx|IJKLyz|MNOP
+stat(stream,1)=ENOENT

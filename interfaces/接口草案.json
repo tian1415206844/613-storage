@@ -1,0 +1,607 @@
+{
+  "version": 1,
+  "operations": [
+    {
+      "id": "F01",
+      "purpose": "列目录与查看文件",
+      "peers": "应用、从节点 → 文件控制",
+      "operation": "list / stat / open / close / chdir",
+      "input": "path 或 file_id，操作，访问方式，分页位置",
+      "output": "列目录返回文件名。查属性返回已确认的文件大小和可读状态。打开返回句柄和版本。",
+      "failure": "权限不足返回 EACCES。版本过期重新打开",
+      "prototype": "部分 · 单层目录、按名打开、权限与版本检查、清单重开",
+      "source": "master/control、master/recovery · T03、T04、M01",
+      "diagram": "D02、D08",
+      "basis": "方案表 2-3、2-11、3-2"
+    },
+    {
+      "id": "F02",
+      "purpose": "创建逻辑文件",
+      "peers": "应用、从节点 → 聚合层",
+      "operation": "create",
+      "input": "path、layout、width、unit_bytes，可带 policy 和 expected_bytes",
+      "output": "file_id、handle、layout_version、实际布局",
+      "failure": "同名返回 EEXIST。分支不足返回 ENODEV。失败时核对已创建的子文件",
+      "prototype": "部分 · 单盘和条带，按顺序选择健康分支，登记布局",
+      "source": "master/control、master/metadata · T02、M07",
+      "diagram": "D02、D08",
+      "basis": "方案表 2-4、2-5、2-8、2-10"
+    },
+    {
+      "id": "F03",
+      "purpose": "写入文件",
+      "peers": "本机接入层或从节点 → 文件控制",
+      "operation": "append / write",
+      "input": "handle、layout_version、offset、length、buffer_id、buffer_offset、ack_mode",
+      "output": "request_id、stage、actual_bytes、prefix、device_stopped",
+      "failure": "同号不同内容返回 EINVAL，另一批待处理时返回 EBUSY。保留原数据后按原号重试",
+      "prototype": "部分 · 按偏移追加，保留请求摘要、分支错误与确认结果",
+      "source": "node-sdk、master/control、master/metadata · T05、T06、T08、M02 至 M06、M11",
+      "diagram": "D03、D05",
+      "basis": "方案表 2-12、2-13、2-21"
+    },
+    {
+      "id": "F04",
+      "purpose": "按范围读文件",
+      "peers": "应用、从节点 → 文件控制",
+      "operation": "read",
+      "input": "handle、layout_version、offset、length，直传增加接收缓冲引用",
+      "output": "actual_bytes、有效范围、结束标记，直传返回可见状态",
+      "failure": "越过末尾只返有效字节。遇缺口报错并提供缺口查询",
+      "prototype": "部分 · 按已确认长度跨分支读取，支持末尾短读",
+      "source": "master/control、master/aggregation · T03、T04、T07、M01",
+      "diagram": "D04、D08",
+      "basis": "方案 §2.6.2、§3.5.2"
+    },
+    {
+      "id": "F05",
+      "purpose": "提交与查结果",
+      "peers": "本机接入层或从节点 → 文件控制",
+      "operation": "sync / query",
+      "input": "handle、target_request_id、ack_mode",
+      "output": "target_request_id、write_committed、stage、confirmed_bytes，按需返回原请求的错误号、步骤、分支及设备状态",
+      "failure": "结果未知时保留原编号和缓冲，禁止按新请求重复追加",
+      "prototype": "部分 · query_write 查原号，sync_to 核对同步提交结果",
+      "source": "master/control · M01 至 M06、M11",
+      "diagram": "D03",
+      "basis": "方案表 2-21、3-4、3-6"
+    },
+    {
+      "id": "F06",
+      "purpose": "目录及文件变更",
+      "peers": "应用 → 文件控制",
+      "operation": "mkdir / rmdir / rename / unlink / set_attr / truncate",
+      "input": "操作、path、版本，改名给 new_path，截断给 size，属性给 mode",
+      "output": "操作结果、新版本或删除回执",
+      "failure": "成组操作先记意图，失败核对各盘进度，重试按原编号恢复",
+      "prototype": "待接 · 成组变更",
+      "source": "master/control",
+      "diagram": "D02、D08",
+      "basis": "方案表 2-12、2-16"
+    },
+    {
+      "id": "F07",
+      "purpose": "查询容量和告警",
+      "peers": "应用 ↔ 存储管理",
+      "operation": "space / watch",
+      "input": "domain、订阅范围、上次序号",
+      "output": "分支余量、可写上限、预留量、告警级别",
+      "failure": "满盘返回 ENOSPC。应用决定停止或调用 F06 清理",
+      "prototype": "待接 · 容量策略",
+      "source": "master/control",
+      "diagram": "D02、D05",
+      "basis": "方案表 2-17、2-18、2-74"
+    },
+    {
+      "id": "F08",
+      "purpose": "登记记录策略",
+      "peers": "管理应用 → 聚合层",
+      "operation": "set_policy",
+      "input": "domain、policy、分片上限、间隔、优先级、预分配步长",
+      "output": "策略版本、实际生效的参数",
+      "failure": "冲突时退回有效范围。新文件使用新策略，旧段保留历史版本",
+      "prototype": "待接 · 参数协商",
+      "source": "master/aggregation",
+      "diagram": "D08",
+      "basis": "方案表 2-4、2-5、2-14"
+    },
+    {
+      "id": "F09",
+      "purpose": "节点间通信",
+      "peers": "从节点 ↔ 对端从节点",
+      "operation": "send / receive",
+      "input": "对端、通道、序号、消息或缓冲引用、长度",
+      "output": "已收到的消息编号、实际收到的字节数和完成状态",
+      "failure": "断连后按序号对账。节点收到消息只确认通信",
+      "prototype": "待接 · 节点消息与批量交换",
+      "source": "node-sdk、platform",
+      "diagram": "D01",
+      "basis": "方案 §3.6、表 3-11"
+    },
+    {
+      "id": "E01",
+      "purpose": "识别分支及状态变化",
+      "peers": "单盘适配 → 聚合层",
+      "operation": "probe / health_event",
+      "input": "media_id、fs_uuid、generation，事件附序号和原因",
+      "output": "health、可用字节、读写资格",
+      "failure": "身份或代次变更返回 ESTALE。隔离后核对才能重新加入",
+      "prototype": "部分 · 测试标识和模拟状态",
+      "source": "ext4-reliability · T02、T07",
+      "diagram": "D02、D08",
+      "basis": "方案表 2-17、2-24"
+    },
+    {
+      "id": "E02",
+      "purpose": "准备单盘子文件",
+      "peers": "聚合层 → 单盘适配",
+      "operation": "create / discard",
+      "input": "part、创建标志、意图编号；撤销仅限本次新建项",
+      "output": "本盘创建结果、目录同步结果",
+      "failure": "独占创建；同名拒绝覆盖。清理失败保留异常清单",
+      "prototype": "部分 · 独占创建、目录同步、撤销",
+      "source": "ext4-reliability · T02",
+      "diagram": "D08",
+      "basis": "方案表 2-10、2-12"
+    },
+    {
+      "id": "E03",
+      "purpose": "读写一个子文件范围",
+      "peers": "聚合层 → 单盘适配",
+      "operation": "write_at / read_at",
+      "input": "part、local_offset、length、数据或受控缓冲引用",
+      "output": "本次在这一子文件上读到或写入的字节数，失败时报告错误",
+      "failure": "短写补齐或报告失败，读不到已提交字节报 EIO",
+      "prototype": "可运行 · 普通文件路径",
+      "source": "ext4-reliability · T03、T04",
+      "diagram": "D04、D08",
+      "basis": "方案 §2.3.2、§2.6"
+    },
+    {
+      "id": "E04",
+      "purpose": "确认单盘文件同步",
+      "peers": "聚合层 → 单盘适配",
+      "operation": "sync",
+      "input": "part、需确认的本盘范围、请求号",
+      "output": "子文件同步结果、错误、关联范围",
+      "failure": "失败不前移连续位置。先核对原请求再重试",
+      "prototype": "部分 · fdatasync，范围由调用端关联",
+      "source": "ext4-reliability · T06",
+      "diagram": "D03、D08",
+      "basis": "方案表 2-12、2-21"
+    },
+    {
+      "id": "E05",
+      "purpose": "检查单盘与重新接入",
+      "peers": "恢复工具 → 存储管理",
+      "operation": "inspect / readmit",
+      "input": "盘身份、隔离凭据、检查方式",
+      "output": "可读写状态、异常对象、报告编号",
+      "failure": "身份不符继续隔离。单盘检查完成后再核对全局布局",
+      "prototype": "声明 · Recovery::inspect",
+      "source": "interfaces/extensions.hpp",
+      "diagram": "D05、D07",
+      "basis": "方案 §2.7.3、§2.8.6"
+    },
+    {
+      "id": "E06",
+      "purpose": "预留文件空间",
+      "peers": "聚合层 → 单盘适配",
+      "operation": "reserve",
+      "input": "part、local_offset、length，分别表示子文件、预留起点和预留字节数。另指定是否保持原文件大小。",
+      "output": "实际留出的区间和剩余空间。预留容量与已确认文件大小分开记录。",
+      "failure": "整步不足时改小请求，完全耗尽返回 ENOSPC",
+      "prototype": "待接 · 预分配",
+      "source": "ext4-reliability",
+      "diagram": "D02、D08",
+      "basis": "方案表 2-14"
+    },
+    {
+      "id": "E07",
+      "purpose": "记录布局与保护进度",
+      "peers": "聚合层 ↔ 单盘增强",
+      "operation": "put_layout / get_layout / protection_status",
+      "input": "part、布局版本、段信息、校验、保护级别",
+      "output": "已保存版本、校验结果、本盘保护进度",
+      "failure": "版本冲突隔离待查。单盘保护进度与逻辑提交位置分别记录",
+      "prototype": "待接 · 布局副本与单盘增强",
+      "source": "master/aggregation、ext4-reliability",
+      "diagram": "D07、D08",
+      "basis": "方案表 2-15、2-36、2-38"
+    },
+    {
+      "id": "P01",
+      "purpose": "提交受控传输",
+      "peers": "主节点、从节点 → 平台",
+      "operation": "register_buffer / submit",
+      "input": "会话、子请求号、版本、方向、part、范围、缓冲引用",
+      "output": "登记编号、受理或拒绝原因",
+      "failure": "未授权、越界、对齐不合要求时拒绝。停止后再注销",
+      "prototype": "声明 · Transport::submit",
+      "source": "platform/transport.hpp",
+      "diagram": "D01、D03",
+      "basis": "方案表 2-20、3-6、3-8"
+    },
+    {
+      "id": "P02",
+      "purpose": "核对传输结果与停止",
+      "peers": "平台 ↔ 主从节点",
+      "operation": "query / stop",
+      "input": "session_id、子请求号、设备代次",
+      "output": "transferred、device_stopped、visible、error",
+      "failure": "超时先停用再查。停用申请发出后仍需停止确认",
+      "prototype": "声明 · Transport::query、stop",
+      "source": "platform/transport.hpp",
+      "diagram": "D03、D05",
+      "basis": "方案表 3-4、3-6"
+    },
+    {
+      "id": "R01",
+      "purpose": "远程文件服务",
+      "peers": "客户端 ↔ 服务端",
+      "operation": "list / open / read / write / resume",
+      "input": "协议、已认证用户、路径或标识、范围、版本",
+      "output": "目录项、内容、传输进度、可续传点",
+      "failure": "断连后核对身份、文件版本及已收长度",
+      "prototype": "部分 · 进程内读取，网络后端待接",
+      "source": "client、server · T04",
+      "diagram": "D01、D06",
+      "basis": "方案表 4-2、4-11、4-17、5-2"
+    },
+    {
+      "id": "R02",
+      "purpose": "检索与定位",
+      "peers": "客户端、从节点 → 检索服务",
+      "operation": "search",
+      "input": "filters、cursor、limit",
+      "output": "有权查看的文件标识、版本、位置、下一页",
+      "failure": "打开前重新核对权限、版本与可用范围",
+      "prototype": "部分 · 文件名包含匹配",
+      "source": "server · T04",
+      "diagram": "D06",
+      "basis": "方案 §3.7、表 4-9、5-4"
+    },
+    {
+      "id": "R03",
+      "purpose": "播放和图片预览",
+      "peers": "客户端 → 媒体服务",
+      "operation": "open_media / control / preview",
+      "input": "文件标识、会话、动作、时间位置或帧号、缩略图规格",
+      "output": "媒体描述、画面或流、实际位置",
+      "failure": "位置越界或源文件变更时报告原因并重新定位",
+      "prototype": "待接 · 媒体会话",
+      "source": "client、server",
+      "diagram": "D06",
+      "basis": "方案表 4-4、4-5、5-7"
+    },
+    {
+      "id": "R04",
+      "purpose": "文件与流处理",
+      "peers": "客户端 → 处理服务",
+      "operation": "submit / result / cancel",
+      "input": "operation、input_ref、output_ref、选项、授权凭据引用",
+      "output": "job_id、状态、输出位置、失败原因",
+      "failure": "提交成功后按编号查询，输出可读才报告可用",
+      "prototype": "声明 · MediaService 的文件任务子集",
+      "source": "interfaces/extensions.hpp",
+      "diagram": "D06",
+      "basis": "方案表 4-6、4-7、5-5"
+    },
+    {
+      "id": "R05",
+      "purpose": "扩展服务与协议",
+      "peers": "部署方 → 服务端、客户端",
+      "operation": "capabilities / register_backend",
+      "input": "服务名、版本、操作集合、输入输出格式、访问权限",
+      "output": "支持列表、协商结果、版本",
+      "failure": "版本不兼容时拒绝启用，保留已有服务",
+      "prototype": "待接 · 扩展注册",
+      "source": "server、client、platform",
+      "diagram": "D06",
+      "basis": "方案表 4-14、5-16"
+    },
+    {
+      "id": "G01",
+      "purpose": "地面核对与导出",
+      "peers": "读取工具 → 只读视图",
+      "operation": "inspect_ranges / export",
+      "input": "盘组标识、任务、文件、版本、输出位置",
+      "output": "原文件已确认的字节数、可读片段、缺失位置和校验结果",
+      "failure": "冲突时保留原片段和失败原因，完整与部分导出分别清点",
+      "prototype": "部分 · 进程内按范围检查",
+      "source": "ground-tools · T07",
+      "diagram": "D07",
+      "basis": "方案 §2.9.2、表 2-72"
+    }
+  ],
+  "fields": [
+    {
+      "scope": "通用",
+      "field": "api_version",
+      "type": "u16",
+      "when": "必填",
+      "meaning": "主版本从 1 开始",
+      "check": "版本不同先协商，具体编码随传输方案确定"
+    },
+    {
+      "scope": "通用",
+      "field": "session_id",
+      "type": "u64",
+      "when": "会话建立后",
+      "meaning": "非零，服务端分配",
+      "check": "与已认证身份绑定，重连后重新建立"
+    },
+    {
+      "scope": "通用",
+      "field": "request_id",
+      "type": "u64",
+      "when": "有副作用的请求必填",
+      "meaning": "会话内唯一，原型按文件区分",
+      "check": "重试沿用；相同编号必须对应同一内容"
+    },
+    {
+      "scope": "通用",
+      "field": "file_id",
+      "type": "不透明标识",
+      "when": "创建成功后",
+      "meaning": "由主节点分配",
+      "check": "改名后沿用。原型用唯一文件名替代"
+    },
+    {
+      "scope": "通用",
+      "field": "handle",
+      "type": "不透明标识",
+      "when": "打开后必填",
+      "meaning": "会话内有效",
+      "check": "原型由名称和版本构成"
+    },
+    {
+      "scope": "通用",
+      "field": "layout_version",
+      "type": "u64",
+      "when": "定位已有文件",
+      "meaning": "记录文件当前采用哪一版盘顺序与位置映射，从 1 开始编号。",
+      "check": "旧版本拒绝，重新定位"
+    },
+    {
+      "scope": "通用",
+      "field": "path / new_path",
+      "type": "UTF-8 字符串",
+      "when": "按操作",
+      "meaning": "受管目录下的相对路径",
+      "check": "禁止越出授权目录；原型限单层文件名"
+    },
+    {
+      "scope": "通用",
+      "field": "status / error",
+      "type": "枚举 / 整数",
+      "when": "返回",
+      "meaning": "已受理、完成、失败、待核查",
+      "check": "原型失败抛出带 errno 的异常。协议编码另定"
+    },
+    {
+      "scope": "F02 / F08",
+      "field": "layout",
+      "type": "枚举",
+      "when": "创建时",
+      "meaning": "single、stripe，linear 供容量接续",
+      "check": "原型 width=1 对应单盘，大于 1 对应条带"
+    },
+    {
+      "scope": "F02 / F08",
+      "field": "unit_bytes",
+      "type": "u64 字节",
+      "when": "条带必填",
+      "meaning": "轮到下一块盘之前，一组最多写多少字节。例如每组 4 字节，ABCD 在 A，EFGH 在 B。",
+      "check": "单盘原型也传正数作演示切块"
+    },
+    {
+      "scope": "F02 / F08",
+      "field": "width",
+      "type": "u16",
+      "when": "条带必填",
+      "meaning": "盘数，单盘为 1",
+      "check": "不大于可写盘数。原型上限 99"
+    },
+    {
+      "scope": "F02 / F08",
+      "field": "policy",
+      "type": "枚举",
+      "when": "有记录策略时",
+      "meaning": "time、size、none",
+      "check": "按时间、大小或不分片，与单文件跨盘分别选择"
+    },
+    {
+      "scope": "F02 / F08",
+      "field": "expected_bytes / limit_bytes",
+      "type": "u64 字节",
+      "when": "按文件类型",
+      "meaning": "创建时已知的文件总大小 / 每个分片允许的最大字节数",
+      "check": "预计图片有 1,024 字节，若只确认 600 字节，查文件大小时返回 600 字节。"
+    },
+    {
+      "scope": "F08",
+      "field": "period_ms / flush_ms",
+      "type": "u64 毫秒",
+      "when": "按时间分片 / 周期提交",
+      "meaning": "正数，单独设置",
+      "check": "分片控制何时换文件，提交控制何时确认"
+    },
+    {
+      "scope": "F08",
+      "field": "reserve_bytes / priority",
+      "type": "u64 字节 / 枚举",
+      "when": "按策略",
+      "meaning": "预留步长 / 记录优先级",
+      "check": "四盘合计预留 10 GB 时每盘分到 2.5 GB。若每盘各留 10 GB，总量为 40 GB。见 Q07。"
+    },
+    {
+      "scope": "F07 / F08",
+      "field": "domain",
+      "type": "字符串",
+      "when": "按域管理时",
+      "meaning": "已配置的数据域标识",
+      "check": "容量隔离与块分区验收定义待定"
+    },
+    {
+      "scope": "F03 / F04",
+      "field": "offset / length",
+      "type": "u64 字节",
+      "when": "读写必填",
+      "meaning": "offset 是从文件开头跳过的字节数。length 是本次想读或写的字节数。",
+      "check": "从偏移 590 读 20 字节，文件只有 600 字节时返回 10 字节。写入量须大于 0，检查起点与数量相加是否溢出。"
+    },
+    {
+      "scope": "F03 / F04",
+      "field": "buffer_id / buffer_offset",
+      "type": "u64 / u64 字节",
+      "when": "P2P 必填",
+      "meaning": "登记过的内存编号 / 从这块内存开头跳过的字节数",
+      "check": "把整份文件的 EFGH 写入 B 时，数据从缓冲区偏移 4 取出，写到 B 子文件偏移 0。"
+    },
+    {
+      "scope": "F03 / F05",
+      "field": "ack_mode",
+      "type": "枚举",
+      "when": "写入时指定",
+      "meaning": "file 或 durable",
+      "check": "前者等文件结果，后者还要等约定同步。记录缓冲释放另核对停止与连续范围"
+    },
+    {
+      "scope": "F03 / F05",
+      "field": "stage / prefix",
+      "type": "枚举 / u64 字节",
+      "when": "回执",
+      "meaning": "stage 表示操作进展。prefix 表示从文件开头连续确认了多少字节。",
+      "check": "已有 20 字节，再追加 6 字节。同步失败时仍为 20，重试成功后为 26。原型在内存中记录这个值。"
+    },
+    {
+      "scope": "F03 / F04",
+      "field": "actual_bytes",
+      "type": "u64 字节",
+      "when": "返回",
+      "meaning": "这一次实际读到或写入的业务数据量，按字节计。",
+      "check": "成功追加 6 字节时，这一项为 6。按设备要求额外补齐的字节另计。"
+    },
+    {
+      "scope": "F05",
+      "field": "target_request_id",
+      "type": "u64",
+      "when": "核查必填",
+      "meaning": "原始写请求编号",
+      "check": "查询操作自己的编号单独分配"
+    },
+    {
+      "scope": "E01",
+      "field": "media_id / fs_uuid",
+      "type": "字符串 / UUID",
+      "when": "必填",
+      "meaning": "稳定介质标识 / 文件系统标识",
+      "check": "原型用 A 和 fixture-A 等测试值"
+    },
+    {
+      "scope": "E01",
+      "field": "generation",
+      "type": "u64",
+      "when": "必填",
+      "meaning": "盘每次重新接入时更新的编号，称为代次。",
+      "check": "新盘占用旧槽位时原绑定失效"
+    },
+    {
+      "scope": "E01",
+      "field": "health",
+      "type": "枚举",
+      "when": "返回",
+      "meaning": "ready、read_only、suspect、offline",
+      "check": "仅 ready 参与新建"
+    },
+    {
+      "scope": "E02 – E07",
+      "field": "part",
+      "type": "结构体",
+      "when": "子文件操作必填",
+      "meaning": "盘身份三项与内部子文件名",
+      "check": "由布局表产生。业务调用方不提供盘内文件名"
+    },
+    {
+      "scope": "E03 / E06",
+      "field": "local_offset",
+      "type": "u64 字节",
+      "when": "必填",
+      "meaning": "从本盘子文件开头跳过的字节数。",
+      "check": "每组 4 字节时，EFGH 在逻辑文件中的偏移为 4，在 B 子文件中的偏移为 0。"
+    },
+    {
+      "scope": "E07",
+      "field": "segments",
+      "type": "数组",
+      "when": "每个布局版本",
+      "meaning": "每一段的起止位置、每组字节数 U、盘数 N、盘顺序和各子文件起点。",
+      "check": "须能唯一还原旧段位置"
+    },
+    {
+      "scope": "P01 / P02",
+      "field": "child_id / direction",
+      "type": "u64 / 枚举",
+      "when": "每个设备子请求",
+      "meaning": "会话内唯一 / read、write",
+      "check": "由主节点关联到父请求，原型声明复用 Transfer.request_id 作为子编号"
+    },
+    {
+      "scope": "P02",
+      "field": "device_stopped / visible",
+      "type": "布尔",
+      "when": "回执",
+      "meaning": "设备是否已停止访问缓冲区 / 接收程序能否看到新数据",
+      "check": "未知状态按未满足处理，读回需判断可见"
+    },
+    {
+      "scope": "R02",
+      "field": "filters",
+      "type": "结构体",
+      "when": "可选组合",
+      "meaning": "文件名、时间范围、类型、帧号、位置、目标信息",
+      "check": "字段来源、坐标系及时间基准由业务方确认"
+    },
+    {
+      "scope": "R02",
+      "field": "cursor / limit",
+      "type": "字符串 / u32",
+      "when": "翻页",
+      "meaning": "续查标记 / 每页条数",
+      "check": "标记失效时重查，限制返回规模"
+    },
+    {
+      "scope": "R03",
+      "field": "action / position",
+      "type": "枚举 / u64",
+      "when": "按动作必填",
+      "meaning": "播放、暂停、快进、快退、定位、单帧、预览；毫秒或帧",
+      "check": "显式说明定位单位和基准"
+    },
+    {
+      "scope": "R04",
+      "field": "operation / job_id",
+      "type": "枚举 / 标识",
+      "when": "提交 / 查询",
+      "meaning": "编解码、加解密、识别 / 任务编号",
+      "check": "令牌只引用既有授权"
+    },
+    {
+      "scope": "R04",
+      "field": "input_ref / output_ref",
+      "type": "带类型的引用",
+      "when": "提交时",
+      "meaning": "文件标识或流标识",
+      "check": "声明结束、取消与结果可用条件"
+    },
+    {
+      "scope": "G01",
+      "field": "missing",
+      "type": "区间数组",
+      "when": "返回",
+      "meaning": "记录每个缺口从文件哪里开始、缺多少字节、涉及哪块盘以及原因。",
+      "check": "未知位置列为单独片段，避免补零后误判完整"
+    }
+  ]
+}

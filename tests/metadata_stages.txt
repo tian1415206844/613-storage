@@ -1,0 +1,23 @@
+01  xattr=4/4  read=ABCDEFGHIJKLMNOPQRST
+02  bad_crc=repair  same_seq_26_26_26_25=conflict
+03  create  interrupted(stream,video)=(2, 0)  replay_twice=ok
+03  rename  interrupted(stream,video)=(2, 2)  replay_twice=ok
+03  delete  interrupted(stream,video)=(0, 2)  replay_twice=ok
+04  copies=none  first=hold20  final=20
+04  copies=A  first=repair  final=26
+04  copies=B  first=repair  final=26
+04  copies=AB  first=repair  final=26
+04  copies=C  first=repair  final=26
+04  copies=AC  first=repair  final=26
+04  copies=BC  first=repair  final=26
+04  copies=ABC  first=repair  final=26
+04  copies=D  first=repair  final=26
+04  copies=AD  first=repair  final=26
+04  copies=BD  first=repair  final=26
+04  copies=ABD  first=repair  final=26
+04  copies=CD  first=repair  final=26
+04  copies=ACD  first=repair  final=26
+04  copies=BCD  first=repair  final=26
+04  copies=ABCD  first=complete26  final=26
+05  B excluded  confirmed=26  readable=18  missing=[(4, 8), (20, 24)]
+06  valid_sync_receipts=0,1,1,2  buffer_reuse=0,0,0,1

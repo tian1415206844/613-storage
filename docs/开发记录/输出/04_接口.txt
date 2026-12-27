@@ -1,0 +1,16 @@
+T01 PASS 1024 layout round trips, invalid parameters and overflow
+T02 PASS admission, partial create cleanup and retry
+T03 PASS child bytes, unified listing, EOF and tail
+T04 PASS lookup, cross-unit read, access denial and stale version
+T05 PASS replay, ID conflict and offset guard
+T06 PASS injected sync failure, prefix 20 -> 20 -> 26, buffer retained
+T07 PASS missing ranges, read-only exclusion, healthy create and disk generation
+T08 PASS two simultaneous submissions, one append
+PASS  18 组场景与文件末尾空读
+write: 20 bytes
+write: 6 bytes
+fdatasync: 0
+size: 26 bytes
+pread from 24: 2 bytes, yz
+POSIX PASS cmp=equal
+SHORT PASS first=20 accepted=4 size=24 next=EFBIG rest=2 final=26

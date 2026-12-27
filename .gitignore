@@ -1,0 +1,6 @@
+/build/
+/.diagram-deps/
+/练习输出/
+
+__pycache__/
+*.pyc

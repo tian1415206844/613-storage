@@ -1,0 +1,11 @@
+M01 PASS entries=1 pool=DBAC layout=ABCD confirmed=26 read=ABCDEFGHIJKLMNOPQRSTuvwxyz clip=DEFGHIJ eof=yz owner=EACCES version=ESTALE
+M02 PASS B.sync=EIO B=EFGHuvwx C=IJKLyz confirmed=20 error=5 visible_tail=0 retry=26 reopened=26
+M03 PASS SIGKILL_after_B B=EFGHuvwx C=IJKL confirmed=20 error=0 visible_tail=0 retry=26 reopened=26
+M04 PASS SIGKILL_at_sync B=EFGHuvwx C=IJKLyz confirmed=20 error=0 visible_tail=0 retry=26 reopened=26
+M05 PASS snapshot=EFBIG B=EFGHuvwx C=IJKLyz confirmed=20 error=0 visible_tail=0 retry=26 reopened=26
+M06 PASS SIGKILL_after_commit repeated=1 prefix=26 old_receipt=20 query=26
+M07 PASS missing=ENOENT locked=EWOULDBLOCK reset=EEXIST stale_tmp=ignored truncated=EBADMSG
+M08 PASS checksum=EBADMSG inconsistent_length=EBADMSG data=EBADMSG short=EIO absent=ENOENT
+M09 PASS offline=ENODEV generation=ESTALE replacement=ESTALE
+M10 PASS entries=2 binary=70001 request_order=71,11 clip=uvwxyz
+M11 PASS failed=B.write_at ENOSPC confirmed=20 retry=26

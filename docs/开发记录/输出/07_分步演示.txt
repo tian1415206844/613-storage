@@ -1,0 +1,27 @@
+new name=stream confirmed=20 data=ABCDEFGHIJKLMNOPQRST
+catalog-v1 4 1
+file "stream" "lab" 1 4 20 4 1
+B.sync=EIO fail name=stream confirmed=20 data=ABCDEFGHIJKLMNOPQRST request42=pending error=5 failed=B.sync
+catalog-v1 6 1
+file "stream" "lab" 1 4 20 4 2
+request 42 20 6 5347f5b986fa92683f21a1e5287025ca2706f1339040d8ee922c9671b9d033dd 0 5 "sync" "B"
+stream.p01of04 ABCDQRST
+stream.p02of04 EFGHuvwx
+stream.p03of04 IJKLyz
+stream.p04of04 MNOP
+show name=stream confirmed=20 data=ABCDEFGHIJKLMNOPQRST request42=pending error=5 failed=B.sync
+catalog-v1 6 1
+file "stream" "lab" 1 4 20 4 2
+request 42 20 6 5347f5b986fa92683f21a1e5287025ca2706f1339040d8ee922c9671b9d033dd 0 5 "sync" "B"
+repeated=0 retry name=stream confirmed=26 data=ABCDEFGHIJKLMNOPQRSTuvwxyz request42=confirmed error=0
+catalog-v1 7 1
+file "stream" "lab" 1 4 26 4 2
+request 42 20 6 5347f5b986fa92683f21a1e5287025ca2706f1339040d8ee922c9671b9d033dd 1 0 "" ""
+show name=stream confirmed=26 data=ABCDEFGHIJKLMNOPQRSTuvwxyz request42=confirmed error=0
+catalog-v1 7 1
+file "stream" "lab" 1 4 26 4 2
+request 42 20 6 5347f5b986fa92683f21a1e5287025ca2706f1339040d8ee922c9671b9d033dd 1 0 "" ""
+repeated=1 retry name=stream confirmed=26 data=ABCDEFGHIJKLMNOPQRSTuvwxyz request42=confirmed error=0
+catalog-v1 7 1
+file "stream" "lab" 1 4 26 4 2
+request 42 20 6 5347f5b986fa92683f21a1e5287025ca2706f1339040d8ee922c9671b9d033dd 1 0 "" ""
